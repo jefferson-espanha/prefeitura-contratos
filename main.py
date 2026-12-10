@@ -249,13 +249,17 @@ CONTRATOS_INICIAIS = [
 ]
 
 
-def botao_abrir_contrato(url: str, texto: str = "Abrir Contrato no Drive"):
+def botao_abrir_contrato(url: str, texto: str = "Abrir Contrato"):
   destino = (url or URL_PASTA_CONTRATOS).strip()
-  return ui.link(texto, target=destino, new_tab=True).classes(
-      "q-btn q-btn-item non-selectable no-outline q-btn--standard"
-      " q-btn--rectangle bg-primary text-white q-px-md q-py-xs text-caption"
-      " font-bold"
-  ).style("text-decoration: none;")
+  return (
+      ui.link(texto, target=destino, new_tab=True)
+      .classes(
+          "q-btn q-btn-item non-selectable no-outline q-btn--standard"
+          " q-btn--rectangle bg-primary text-white q-px-md q-py-xs text-caption"
+          " font-bold"
+      )
+      .style("text-decoration: none;")
+  )
 
 
 def calcular_score_risco(item: dict) -> int:
@@ -295,23 +299,143 @@ def pagina_contratos():
     ).classes("text-primary font-bold")
 
   ui.label(
-      "Cada contrato possui botão direto para abrir o PDF no Google Drive —"
-      " valores em padrão monetário (R$ 1.234,56) e alertas em vermelho."
+      "Clique em qualquer contrato para editar valores e informações direto no"
+      " modal — valores em R$ e alertas em vermelho."
   ).classes("text-caption text-grey-7 mb-2")
 
   with ui.tabs().classes("w-full") as abas:
     aba_painel = ui.tab("Visão Geral e Alertas")
     aba_amostra = ui.tab("Atuação Amostral")
-    aba_cadastro = ui.tab("Lançar / Ajustar Contrato")
 
   container_painel = ui.column().classes("w-full")
   container_amostra = ui.column().classes("w-full")
-  container_cadastro = ui.column().classes("w-full")
 
   filtro_modalidade = ui.input(
       label="Filtrar por modalidade ou palavra-chave (ex.: Inexigibilidade,"
       " Obra, Dispensa)"
   ).classes("w-full md:w-1/2 mb-2")
+
+  dialogo_edicao = ui.dialog()
+  with dialogo_edicao, ui.card().classes("w-full max-w-2xl p-4"):
+    lbl_titulo_modal = ui.label("Editar Contrato").classes(
+        "text-h6 font-bold text-primary"
+    )
+    with ui.row().classes("w-full gap-3"):
+      ed_contrato = ui.input(label="Nº do Contrato").classes("w-full md:w-1/3")
+      ed_processo = ui.input(label="Nº do Processo").classes("w-full md:w-1/3")
+      ed_status = ui.input(label="Status Controle Interno").classes(
+          "w-full md:w-1/3"
+      )
+
+    with ui.row().classes("w-full gap-3 mt-2"):
+      ed_fornecedor = ui.input(label="Fornecedor / Credor").classes(
+          "w-full md:w-1/2"
+      )
+      ed_secretaria = ui.input(label="Secretaria / Órgão").classes(
+          "w-full md:w-1/2"
+      )
+
+    with ui.row().classes("w-full gap-3 mt-2"):
+      ed_modalidade = ui.input(label="Modalidade").classes("w-full md:w-1/2")
+      ed_tipo = ui.input(label="Tipo / Objeto").classes("w-full md:w-1/2")
+
+    with ui.row().classes("w-full gap-3 mt-2"):
+      ed_vigencia = ui.number(
+          label="Vigência (meses)", value=12, format="%d"
+      ).classes("w-full md:w-1/3")
+      ed_execucao = ui.number(
+          label="Execução (meses)", value=12, format="%d"
+      ).classes("w-full md:w-1/3")
+      ed_fim = ui.input(label="Término Vigência (AAAA-MM-DD)").classes(
+          "w-full md:w-1/3"
+      )
+
+    with ui.row().classes("w-full gap-3 mt-2"):
+      ed_vl_ini = ui.input(label="Valor Inicial (R$)").classes(
+          "w-full md:w-1/3"
+      )
+      ed_vl_adit = ui.input(label="Valor Aditivos (R$)").classes(
+          "w-full md:w-1/3"
+      )
+      ed_vl_exec = ui.input(label="Valor Executado (R$)").classes(
+          "w-full md:w-1/3"
+      )
+
+    ed_url = ui.input(label="Link do Contrato no Google Drive").classes(
+        "w-full mt-2"
+    )
+    ed_alerta = ui.input(
+        label="Ponto de Atenção / Observação do Controle Interno"
+    ).classes("w-full mt-2")
+
+    alvo_edicao = {"ref": None}
+
+    def abrir_editor(contrato_ref: dict):
+      alvo_edicao["ref"] = contrato_ref
+      lbl_titulo_modal.text = (
+          f"Editar Contrato {contrato_ref.get('contrato', '')}"
+      )
+      ed_contrato.value = contrato_ref.get("contrato", "")
+      ed_processo.value = contrato_ref.get("processo", "")
+      ed_status.value = contrato_ref.get("status_ci", "")
+      ed_fornecedor.value = contrato_ref.get("fornecedor", "")
+      ed_secretaria.value = contrato_ref.get("secretaria", "")
+      ed_modalidade.value = contrato_ref.get("modalidade", "")
+      ed_tipo.value = contrato_ref.get("tipo", "")
+      ed_vigencia.value = int(contrato_ref.get("vigencia_meses", 12) or 12)
+      ed_execucao.value = int(contrato_ref.get("execucao_meses", 12) or 12)
+      ed_fim.value = contrato_ref.get("fim_vigencia", "")
+      ed_vl_ini.value = formatar_brl(contrato_ref.get("vl_inicial", 0.0))
+      ed_vl_adit.value = formatar_brl(contrato_ref.get("vl_aditivos", 0.0))
+      ed_vl_exec.value = formatar_brl(contrato_ref.get("vl_executado", 0.0))
+      ed_url.value = contrato_ref.get("url_drive", URL_PASTA_CONTRATOS)
+      ed_alerta.value = contrato_ref.get("alerta_motivo", "")
+      dialogo_edicao.open()
+
+    def ao_sair_moeda_modal(campo):
+      val = parsear_brl(campo.value, fallback=0.0)
+      campo.value = formatar_brl(val)
+
+    ed_vl_ini.on("blur", lambda _=None: ao_sair_moeda_modal(ed_vl_ini))
+    ed_vl_adit.on("blur", lambda _=None: ao_sair_moeda_modal(ed_vl_adit))
+    ed_vl_exec.on("blur", lambda _=None: ao_sair_moeda_modal(ed_vl_exec))
+
+    def salvar_edicao():
+      ref = alvo_edicao["ref"]
+      if ref is None:
+        return
+      ref["contrato"] = (ed_contrato.value or ref.get("contrato", "")).strip()
+      ref["processo"] = (ed_processo.value or "").strip()
+      ref["status_ci"] = (ed_status.value or "").strip()
+      ref["fornecedor"] = (ed_fornecedor.value or "").strip()
+      ref["secretaria"] = (ed_secretaria.value or "").strip()
+      ref["modalidade"] = (ed_modalidade.value or "").strip()
+      ref["tipo"] = (ed_tipo.value or "").strip()
+      ref["vigencia_meses"] = int(ed_vigencia.value or 0)
+      ref["execucao_meses"] = int(ed_execucao.value or 0)
+      ref["fim_vigencia"] = (ed_fim.value or "").strip()
+      ref["vl_inicial"] = parsear_brl(
+          ed_vl_ini.value, fallback=ref.get("vl_inicial", 0.0)
+      )
+      ref["vl_aditivos"] = parsear_brl(
+          ed_vl_adit.value, fallback=ref.get("vl_aditivos", 0.0)
+      )
+      ref["vl_executado"] = parsear_brl(
+          ed_vl_exec.value, fallback=ref.get("vl_executado", 0.0)
+      )
+      ref["url_drive"] = (ed_url.value or URL_PASTA_CONTRATOS).strip()
+      ref["alerta_motivo"] = (ed_alerta.value or "").strip()
+      dialogo_edicao.close()
+      ui.notify(
+          f"Contrato {ref['contrato']} atualizado.", type="positive"
+      )
+      renderizar_tudo()
+
+    with ui.row().classes("w-full justify-end gap-2 mt-4"):
+      ui.button("Cancelar", on_click=dialogo_edicao.close).props("flat")
+      ui.button("Salvar Alterações", on_click=salvar_edicao).classes(
+          "bg-primary text-white"
+      )
 
   def renderizar_tudo(_=None):
     termo = (filtro_modalidade.value or "").strip().lower()
@@ -323,18 +447,20 @@ def pagina_contratos():
           f"{c['alerta_motivo']}"
       ).lower()
       if not termo or termo in texto_busca:
-        copia = dict(c)
-        copia["vl_atualizado"] = float(c["vl_inicial"]) + float(c["vl_aditivos"])
-        copia["saldo_restante"] = copia["vl_atualizado"] - float(
-            c["vl_executado"]
-        )
-        copia["score_risco"] = calcular_score_risco(c)
-        filtrados.append(copia)
+        vl_atualizado = float(c["vl_inicial"]) + float(c["vl_aditivos"])
+        saldo_restante = vl_atualizado - float(c["vl_executado"])
+        score_risco = calcular_score_risco(c)
+        filtrados.append({
+            "ref": c,
+            "vl_atualizado": vl_atualizado,
+            "saldo_restante": saldo_restante,
+            "score_risco": score_risco,
+        })
 
-    total_inicial = sum(x["vl_inicial"] for x in filtrados)
-    total_aditivos = sum(x["vl_aditivos"] for x in filtrados)
+    total_inicial = sum(float(x["ref"]["vl_inicial"]) for x in filtrados)
+    total_aditivos = sum(float(x["ref"]["vl_aditivos"]) for x in filtrados)
     total_atualizado = sum(x["vl_atualizado"] for x in filtrados)
-    total_executado = sum(x["vl_executado"] for x in filtrados)
+    total_executado = sum(float(x["ref"]["vl_executado"]) for x in filtrados)
     total_saldo = sum(x["saldo_restante"] for x in filtrados)
 
     container_painel.clear()
@@ -378,16 +504,23 @@ def pagina_contratos():
               " prioritários)"
           ).classes("font-bold text-red-700 mb-1")
           for a in alertas_criticos:
+            ref_a = a["ref"]
             with ui.row().classes("w-full justify-between items-center my-1"):
               ui.label(
-                  f"• Contrato {a['contrato']} ({a['fornecedor']}) — Risco"
-                  f" {a['score_risco']}/100 | Valor:"
-                  f" {formatar_brl(a['vl_atualizado'])} — {a['alerta_motivo']}"
-              ).classes("text-red-700 text-body2")
-              botao_abrir_contrato(a.get("url_drive", ""), "Abrir PDF")
+                  f"• Contrato {ref_a['contrato']} ({ref_a['fornecedor']}) —"
+                  f" Risco {a['score_risco']}/100 | Valor:"
+                  f" {formatar_brl(a['vl_atualizado'])} —"
+                  f" {ref_a['alerta_motivo']}"
+              ).classes("text-red-700 text-body2 cursor-pointer").on(
+                  "click", lambda _, r=ref_a: abrir_editor(r)
+              )
+              botao_abrir_contrato(ref_a.get("url_drive", ""), "Abrir PDF")
 
-      for item in filtrados:
-        with ui.card().classes("w-full p-3 mb-2 bg-grey-1"):
+      for entry in filtrados:
+        item = entry["ref"]
+        with ui.card().classes(
+            "w-full p-3 mb-2 bg-grey-1 cursor-pointer hover:bg-grey-2"
+        ).on("click", lambda _, r=item: abrir_editor(r)):
           with ui.row().classes("w-full justify-between items-center"):
             ui.label(
                 f"Contrato {item['contrato']} | Proc. {item['processo']} —"
@@ -395,9 +528,13 @@ def pagina_contratos():
             ).classes("font-bold text-subtitle1")
             with ui.row().classes("items-center gap-2"):
               ui.badge(
-                  f"Risco {item['score_risco']}/100",
-                  color="red" if item["score_risco"] >= 60 else "primary",
+                  f"Risco {entry['score_risco']}/100",
+                  color="red" if entry["score_risco"] >= 60 else "primary",
               )
+              ui.button(
+                  "Editar",
+                  on_click=lambda _, r=item: abrir_editor(r),
+              ).props("flat dense").classes("text-primary font-bold")
               botao_abrir_contrato(
                   item.get("url_drive", ""), "Abrir Contrato"
               )
@@ -413,9 +550,9 @@ def pagina_contratos():
           ui.label(
               f"Inicial: {formatar_brl(item['vl_inicial'])} | Aditivos:"
               f" {formatar_brl(item['vl_aditivos'])} | Atualizado:"
-              f" {formatar_brl(item['vl_atualizado'])} | Executado:"
+              f" {formatar_brl(entry['vl_atualizado'])} | Executado:"
               f" {formatar_brl(item['vl_executado'])} | Saldo:"
-              f" {formatar_brl(item['saldo_restante'])}"
+              f" {formatar_brl(entry['saldo_restante'])}"
           ).classes("font-bold mt-1")
           ui.label(f"Ponto de atenção: {item['alerta_motivo']}").classes(
               "text-red-700 font-bold text-caption mt-1"
@@ -430,19 +567,27 @@ def pagina_contratos():
           "Fila de Atuação Amostral (ordenada por pontuação de risco)"
       ).classes("text-subtitle1 font-bold mt-2")
       ui.label(
-          "Critério: contratações diretas (Dispensa/Inexigibilidade), obras,"
-          " locações, TI/eventos, maior valor ou valor zerado pendente de"
-          " conferência."
+          "Clique em um item para editar valores e informações — critério:"
+          " contratações diretas, obras, locações, TI/eventos, maior valor ou"
+          " valor zerado."
       ).classes("text-caption text-grey-7 mb-2")
 
-      for idx, item in enumerate(ordenada, start=1):
-        with ui.card().classes("w-full p-3 mb-2 bg-grey-1"):
+      for idx, entry in enumerate(ordenada, start=1):
+        item = entry["ref"]
+        with ui.card().classes(
+            "w-full p-3 mb-2 bg-grey-1 cursor-pointer hover:bg-grey-2"
+        ).on("click", lambda _, r=item: abrir_editor(r)):
           with ui.row().classes("w-full justify-between items-center"):
             ui.label(
                 f"{idx}º da Amostra — Contrato {item['contrato']}"
-                f" ({item['fornecedor']}) | Score {item['score_risco']}/100"
+                f" ({item['fornecedor']}) | Score {entry['score_risco']}/100"
             ).classes("font-bold text-red-700")
-            botao_abrir_contrato(item.get("url_drive", ""), "Abrir Contrato")
+            with ui.row().classes("items-center gap-2"):
+              ui.button(
+                  "Editar",
+                  on_click=lambda _, r=item: abrir_editor(r),
+              ).props("flat dense").classes("text-primary font-bold")
+              botao_abrir_contrato(item.get("url_drive", ""), "Abrir Contrato")
           ui.label(
               "Checklist amostral: (1) Justificativa e pesquisa de preços;"
               " (2) Dotação/empenho; (3) Fiscal designado e atesto de"
@@ -452,76 +597,6 @@ def pagina_contratos():
               "text-caption text-grey-8 mt-1"
           )
 
-    container_cadastro.clear()
-    with container_cadastro:
-      ui.label(
-          "Adicionar ou Atualizar Contrato na Carteira de Monitoramento"
-      ).classes("text-subtitle1 font-bold mt-2")
-      with ui.row().classes("w-full gap-4"):
-        inp_contrato = ui.input(
-            label="Nº do Contrato (ex.: 154/2026)"
-        ).classes("w-full md:w-1/3")
-        inp_fornecedor = ui.input(
-            label="Fornecedor / Credor"
-        ).classes("w-full md:w-1/3")
-        inp_modalidade = ui.input(
-            label="Modalidade / Processo"
-        ).classes("w-full md:w-1/3")
-
-      with ui.row().classes("w-full gap-4 mt-2"):
-        inp_vl_ini = ui.input(
-            label="Valor Inicial (R$)", value=formatar_brl(0.0)
-        ).classes("w-full md:w-1/3")
-        inp_vl_adit = ui.input(
-            label="Valor Aditivos (R$)", value=formatar_brl(0.0)
-        ).classes("w-full md:w-1/3")
-        inp_vl_exec = ui.input(
-            label="Valor Executado (R$)", value=formatar_brl(0.0)
-        ).classes("w-full md:w-1/3")
-
-      inp_url = ui.input(
-          label="Link do Contrato no Google Drive (opcional)",
-          value=URL_PASTA_CONTRATOS,
-      ).classes("w-full mt-2")
-
-      inp_obs = ui.input(
-          label="Observação / Ponto de Atenção do Controle Interno"
-      ).classes("w-full mt-2")
-
-      def salvar_contrato():
-        num = (inp_contrato.value or "").strip()
-        if not num:
-          ui.notify("Informe o número do contrato.", type="warning")
-          return
-        novo = {
-            "contrato": num,
-            "processo": "A informar",
-            "fornecedor": (
-                inp_fornecedor.value or "Fornecedor não informado"
-            ).strip(),
-            "secretaria": "A confirmar",
-            "modalidade": (inp_modalidade.value or "Não informada").strip(),
-            "tipo": "Contrato Municipal",
-            "vigencia_meses": 12,
-            "execucao_meses": 12,
-            "fim_vigencia": "2027-12-31",
-            "vl_inicial": parsear_brl(inp_vl_ini.value, 0.0),
-            "vl_aditivos": parsear_brl(inp_vl_adit.value, 0.0),
-            "vl_executado": parsear_brl(inp_vl_exec.value, 0.0),
-            "status_ci": "Registrado pelo CI",
-            "url_drive": (inp_url.value or URL_PASTA_CONTRATOS).strip(),
-            "alerta_motivo": (
-                inp_obs.value or "Conferir cláusulas, empenho e fiscalização."
-            ).strip(),
-        }
-        contratos.insert(0, novo)
-        ui.notify(f"Contrato {num} adicionado à carteira.", type="positive")
-        renderizar_tudo()
-
-      ui.button("Salvar Contrato na Carteira", on_click=salvar_contrato).classes(
-          "mt-3"
-      )
-
   filtro_modalidade.on("update:model-value", renderizar_tudo)
 
   with ui.tab_panels(abas, value=aba_painel).classes("w-full"):
@@ -529,8 +604,6 @@ def pagina_contratos():
       container_painel
     with ui.tab_panel(aba_amostra):
       container_amostra
-    with ui.tab_panel(aba_cadastro):
-      container_cadastro
 
   renderizar_tudo()
 
