@@ -41,6 +41,10 @@ def parsear_brl(texto: str, fallback: float = 0.0) -> float:
     return fallback
 
 
+URL_PASTA_CONTRATOS = (
+    "https://drive.google.com/drive/folders/1FMJqRQzOFKmrMQ9sJwlvVY9Z5vtKhcZ_"
+)
+
 CONTRATOS_INICIAIS = [
     {
         "contrato": "131/2026",
@@ -56,6 +60,7 @@ CONTRATOS_INICIAIS = [
         "vl_aditivos": 0.0,
         "vl_executado": 0.0,
         "status_ci": "Amostra Prioritária",
+        "url_drive": "https://drive.google.com/open?id=1czHIOodLc59HOSy5DWUSatlrzFVFO6uE",
         "alerta_motivo": (
             "Obra de alta complexidade (R3/R4 - PAC) e valor a confirmar no"
             " PDF/anexos."
@@ -75,6 +80,7 @@ CONTRATOS_INICIAIS = [
         "vl_aditivos": 0.0,
         "vl_executado": 0.0,
         "status_ci": "Amostra Prioritária",
+        "url_drive": "https://drive.google.com/open?id=15HUpoKiJaFkooG8Jw9JN4zyd4HRoNBhf",
         "alerta_motivo": (
             "Obra de pavimentação/drenagem em múltiplas vias; conferir"
             " planilha orçamentária e medições."
@@ -94,47 +100,50 @@ CONTRATOS_INICIAIS = [
         "vl_aditivos": 0.0,
         "vl_executado": 0.0,
         "status_ci": "Alerta de Prazo",
+        "url_drive": "https://drive.google.com/open?id=1POF5mec4gn_0bFbtUg0HRxdGaGzaYseX",
         "alerta_motivo": (
             "Vigência curta (6 meses) próxima do encerramento; verificar"
             " recebimento provisório/definitivo."
         ),
     },
     {
-        "contrato": "055/2024 (TA 01)",
-        "processo": "13.539/2023",
-        "fornecedor": "Experts Informática Ltda",
-        "secretaria": "Multissecretarial / SAME",
-        "modalidade": "Pregão Eletrônico 011/2024",
-        "tipo": "TI / Nuvem e Mensageria",
+        "contrato": "001/2026",
+        "processo": "A confirmar",
+        "fornecedor": "Vargon Comunicação Ltda",
+        "secretaria": "A confirmar",
+        "modalidade": "Concorrência Pública Presencial",
+        "tipo": "Comunicação",
         "vigencia_meses": 12,
         "execucao_meses": 12,
-        "fim_vigencia": "2026-05-22",
+        "fim_vigencia": "2027-03-31",
         "vl_inicial": 0.0,
         "vl_aditivos": 0.0,
         "vl_executado": 0.0,
-        "status_ci": "Conferir Prorrogação",
+        "status_ci": "Conferir PDF",
+        "url_drive": "https://drive.google.com/open?id=19R6cH-zWVbhV-0JQhqknTpzUf69KVVNJ",
         "alerta_motivo": (
-            "Termo Aditivo de prorrogação 21/05/2025 a 22/05/2026; verificar"
-            " aditivo subsequente ou novo certame."
+            "Abrir PDF no Drive para conferir objeto completo, valor global e"
+            " prazos."
         ),
     },
     {
-        "contrato": "107/2024",
-        "processo": "10.232/2024",
-        "fornecedor": "Softplan Planejamento e Sistemas S/A",
-        "secretaria": "Finanças e Gestão / Procuradoria",
-        "modalidade": "Inexigibilidade 015/2024",
-        "tipo": "TI / SAJ Procuradorias",
+        "contrato": "105/2026",
+        "processo": "1.064/2026",
+        "fornecedor": "Phabrica de Produções Serviços de Propaganda e Publicidade Ltda",
+        "secretaria": "A confirmar",
+        "modalidade": "Dispensa Eletrônica 013/2026",
+        "tipo": "Publicação Jornal e DOU",
         "vigencia_meses": 12,
         "execucao_meses": 12,
-        "fim_vigencia": "2026-11-14",
-        "vl_inicial": 244449.54,
+        "fim_vigencia": "2027-04-30",
+        "vl_inicial": 0.0,
         "vl_aditivos": 0.0,
-        "vl_executado": 244449.54,
-        "status_ci": "Inexigibilidade",
+        "vl_executado": 0.0,
+        "status_ci": "Dispensa Eletrônica",
+        "url_drive": "https://drive.google.com/open?id=1_URjLN7aSv3BkF2fcKtGet92dPPWViOf",
         "alerta_motivo": (
-            "Contratação por inexigibilidade (R$ 244.449,54); checar"
-            " justificativa de exclusividade e vigência."
+            "Dispensa eletrônica; verificar pesquisa de preços e publicação de"
+            " atos."
         ),
     },
     {
@@ -151,6 +160,7 @@ CONTRATOS_INICIAIS = [
         "vl_aditivos": 0.0,
         "vl_executado": 0.0,
         "status_ci": "Dispensa Eletrônica",
+        "url_drive": "https://drive.google.com/open?id=1vQvkAGGW3PVPSciZCDrLCy-gab7DIpll",
         "alerta_motivo": (
             "Dispensa eletrônica; conferir pesquisa de preços e entrega do"
             " estudo técnico."
@@ -170,6 +180,7 @@ CONTRATOS_INICIAIS = [
         "vl_aditivos": 0.0,
         "vl_executado": 0.0,
         "status_ci": "Inexigibilidade",
+        "url_drive": "https://drive.google.com/open?id=1M3Egrj1hRi0GmAp87ZeTgJwC_sJq2X9l",
         "alerta_motivo": (
             "Contratação artística por inexigibilidade; conferir comprovação"
             " de consagração/exclusividade e cachê."
@@ -189,12 +200,62 @@ CONTRATOS_INICIAIS = [
         "vl_aditivos": 0.0,
         "vl_executado": 0.0,
         "status_ci": "Locação / Inexigibilidade",
+        "url_drive": "https://drive.google.com/open?id=1CFSuHCgO57KtLMJwNYcax_DmODQ1uS7b",
         "alerta_motivo": (
             "Locação de imóvel por inexigibilidade; verificar laudo de"
             " avaliação, matrícula e finalidade."
         ),
     },
+    {
+        "contrato": "148/2026",
+        "processo": "11.240/2025",
+        "fornecedor": "Bloquear Rastreamento Ltda",
+        "secretaria": "A confirmar",
+        "modalidade": "Dispensa de Licitação 056/2026",
+        "tipo": "Rastreadores",
+        "vigencia_meses": 12,
+        "execucao_meses": 12,
+        "fim_vigencia": "2027-06-30",
+        "vl_inicial": 0.0,
+        "vl_aditivos": 0.0,
+        "vl_executado": 0.0,
+        "status_ci": "Dispensa de Licitação",
+        "url_drive": "https://drive.google.com/open?id=1BIwTuDOHecigDz3Lql7MXC74yTxD6iKv",
+        "alerta_motivo": (
+            "Dispensa de licitação; conferir justificativa, pesquisa de preços"
+            " e instalação."
+        ),
+    },
+    {
+        "contrato": "122/2026",
+        "processo": "A confirmar",
+        "fornecedor": "Conam Consultoria em Administração Municipal Ltda",
+        "secretaria": "Administração / Fazenda",
+        "modalidade": "Inexigibilidade 019",
+        "tipo": "Consultoria em Administração Municipal",
+        "vigencia_meses": 12,
+        "execucao_meses": 12,
+        "fim_vigencia": "2027-06-30",
+        "vl_inicial": 0.0,
+        "vl_aditivos": 0.0,
+        "vl_executado": 0.0,
+        "status_ci": "Inexigibilidade",
+        "url_drive": "https://drive.google.com/open?id=1ot_ZCOMcfvHW0RFOu1t6sKiO4k-JEjIt",
+        "alerta_motivo": (
+            "Consultoria por inexigibilidade; verificar singularidade do"
+            " serviço e entregas mensais."
+        ),
+    },
 ]
+
+
+def botao_abrir_contrato(url: str, texto: str = "Abrir Contrato no Drive"):
+  destino = (url or URL_PASTA_CONTRATOS).strip()
+  return ui.link(texto, target=destino, new_tab=True).classes(
+      "q-btn q-btn-item non-selectable no-outline q-btn--standard"
+      " q-btn--rectangle bg-primary text-white q-px-md q-py-xs text-caption"
+      " font-bold"
+  ).style("text-decoration: none;")
 
 
 def calcular_score_risco(item: dict) -> int:
@@ -222,13 +283,20 @@ def calcular_score_risco(item: dict) -> int:
 def pagina_contratos():
   contratos = [dict(c) for c in CONTRATOS_INICIAIS]
 
+  with ui.row().classes("w-full justify-between items-center"):
+    ui.label(
+        "Controle Interno — Monitoramento e Amostragem de Contratos (Francisco"
+        " Morato)"
+    ).classes("text-h5 font-bold")
+    ui.link(
+        "Abrir Pasta Completa (CONTRATOS 2026)",
+        target=URL_PASTA_CONTRATOS,
+        new_tab=True,
+    ).classes("text-primary font-bold")
+
   ui.label(
-      "Controle Interno — Monitoramento e Amostragem de Contratos (Francisco"
-      " Morato)"
-  ).classes("text-h5 font-bold")
-  ui.label(
-      "Pasta de referência: CONTRATOS 2026 (150 PDFs no Drive) — valores em"
-      " padrão monetário (R$ 1.234,56) e alertas em vermelho."
+      "Cada contrato possui botão direto para abrir o PDF no Google Drive —"
+      " valores em padrão monetário (R$ 1.234,56) e alertas em vermelho."
   ).classes("text-caption text-grey-7 mb-2")
 
   with ui.tabs().classes("w-full") as abas:
@@ -310,11 +378,13 @@ def pagina_contratos():
               " prioritários)"
           ).classes("font-bold text-red-700 mb-1")
           for a in alertas_criticos:
-            ui.label(
-                f"• Contrato {a['contrato']} ({a['fornecedor']}) — Risco"
-                f" {a['score_risco']}/100 | Valor: {formatar_brl(a['vl_atualizado'])} —"
-                f" {a['alerta_motivo']}"
-            ).classes("text-red-700 text-body2")
+            with ui.row().classes("w-full justify-between items-center my-1"):
+              ui.label(
+                  f"• Contrato {a['contrato']} ({a['fornecedor']}) — Risco"
+                  f" {a['score_risco']}/100 | Valor:"
+                  f" {formatar_brl(a['vl_atualizado'])} — {a['alerta_motivo']}"
+              ).classes("text-red-700 text-body2")
+              botao_abrir_contrato(a.get("url_drive", ""), "Abrir PDF")
 
       for item in filtrados:
         with ui.card().classes("w-full p-3 mb-2 bg-grey-1"):
@@ -323,10 +393,14 @@ def pagina_contratos():
                 f"Contrato {item['contrato']} | Proc. {item['processo']} —"
                 f" {item['fornecedor']}"
             ).classes("font-bold text-subtitle1")
-            ui.badge(
-                f"Risco {item['score_risco']}/100",
-                color="red" if item["score_risco"] >= 60 else "primary",
-            )
+            with ui.row().classes("items-center gap-2"):
+              ui.badge(
+                  f"Risco {item['score_risco']}/100",
+                  color="red" if item["score_risco"] >= 60 else "primary",
+              )
+              botao_abrir_contrato(
+                  item.get("url_drive", ""), "Abrir Contrato"
+              )
           ui.label(
               f"Secretaria: {item['secretaria']} | Modalidade:"
               f" {item['modalidade']} | Tipo: {item['tipo']}"
@@ -363,10 +437,12 @@ def pagina_contratos():
 
       for idx, item in enumerate(ordenada, start=1):
         with ui.card().classes("w-full p-3 mb-2 bg-grey-1"):
-          ui.label(
-              f"{idx}º da Amostra — Contrato {item['contrato']}"
-              f" ({item['fornecedor']}) | Score {item['score_risco']}/100"
-          ).classes("font-bold text-red-700")
+          with ui.row().classes("w-full justify-between items-center"):
+            ui.label(
+                f"{idx}º da Amostra — Contrato {item['contrato']}"
+                f" ({item['fornecedor']}) | Score {item['score_risco']}/100"
+            ).classes("font-bold text-red-700")
+            botao_abrir_contrato(item.get("url_drive", ""), "Abrir Contrato")
           ui.label(
               "Checklist amostral: (1) Justificativa e pesquisa de preços;"
               " (2) Dotação/empenho; (3) Fiscal designado e atesto de"
@@ -403,6 +479,11 @@ def pagina_contratos():
             label="Valor Executado (R$)", value=formatar_brl(0.0)
         ).classes("w-full md:w-1/3")
 
+      inp_url = ui.input(
+          label="Link do Contrato no Google Drive (opcional)",
+          value=URL_PASTA_CONTRATOS,
+      ).classes("w-full mt-2")
+
       inp_obs = ui.input(
           label="Observação / Ponto de Atenção do Controle Interno"
       ).classes("w-full mt-2")
@@ -415,7 +496,9 @@ def pagina_contratos():
         novo = {
             "contrato": num,
             "processo": "A informar",
-            "fornecedor": (inp_fornecedor.value or "Fornecedor não informado").strip(),
+            "fornecedor": (
+                inp_fornecedor.value or "Fornecedor não informado"
+            ).strip(),
             "secretaria": "A confirmar",
             "modalidade": (inp_modalidade.value or "Não informada").strip(),
             "tipo": "Contrato Municipal",
@@ -426,6 +509,7 @@ def pagina_contratos():
             "vl_aditivos": parsear_brl(inp_vl_adit.value, 0.0),
             "vl_executado": parsear_brl(inp_vl_exec.value, 0.0),
             "status_ci": "Registrado pelo CI",
+            "url_drive": (inp_url.value or URL_PASTA_CONTRATOS).strip(),
             "alerta_motivo": (
                 inp_obs.value or "Conferir cláusulas, empenho e fiscalização."
             ).strip(),
