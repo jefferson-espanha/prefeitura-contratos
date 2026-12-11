@@ -2,6 +2,52 @@ import os
 import re
 from nicegui import ui
 
+LIMITE_PRIORITARIO = 1_000_000.00
+
+PERGUNTAS_CHECKLIST = [
+    (
+        "interesse_publico",
+        (
+            "Interesse público e necessidade: o objeto atende a uma demanda"
+            " concreta da população/serviço público, com justificativa,"
+            " quantitativos e adequação técnica compatíveis?"
+        ),
+    ),
+    (
+        "riscos_e_precos",
+        (
+            "Riscos e economicidade: a modalidade, pesquisa de preços,"
+            " matriz de riscos, garantias e eventuais aditivos/reequilíbrios"
+            " estão devidamente fundamentados e sem indícios de"
+            " sobrepreço/fracionamento?"
+        ),
+    ),
+    (
+        "gestor_e_fiscal",
+        (
+            "Gestor e fiscal designados: existem portaria/ato formal de"
+            " nomeação de Gestor e Fiscal do contrato, com ciência e"
+            " segregação de funções?"
+        ),
+    ),
+    (
+        "fiscalizacao_e_atesto",
+        (
+            "Execução e atesto: há medições, relatórios, diários/ordens de"
+            " serviço e atesto efetivo do fiscal antes da liquidação e do"
+            " pagamento?"
+        ),
+    ),
+    (
+        "clausulas_e_obrigacoes",
+        (
+            "Cumprimento das cláusulas: prazos, vigência, padrões de"
+            " qualidade, retenções tributárias/previdenciárias e obrigações"
+            " trabalhistas/legais estão sendo cumpridos?"
+        ),
+    ),
+]
+
 
 def formatar_brl(valor: float) -> str:
   numero = float(valor or 0.0)
@@ -45,6 +91,11 @@ URL_PASTA_CONTRATOS = (
     "https://drive.google.com/drive/folders/1FMJqRQzOFKmrMQ9sJwlvVY9Z5vtKhcZ_"
 )
 
+
+def novo_checklist_padrao() -> dict:
+  return {chave: False for chave, _ in PERGUNTAS_CHECKLIST}
+
+
 CONTRATOS_INICIAIS = [
     {
         "contrato": "131/2026",
@@ -59,12 +110,16 @@ CONTRATOS_INICIAIS = [
         "vl_inicial": 0.0,
         "vl_aditivos": 0.0,
         "vl_executado": 0.0,
-        "status_ci": "Amostra Prioritária",
+        "gestor_contrato": "A confirmar",
+        "fiscal_contrato": "A confirmar",
+        "status_ci": "Aguardar > R$ 1 mi",
         "url_drive": "https://drive.google.com/open?id=1czHIOodLc59HOSy5DWUSatlrzFVFO6uE",
         "alerta_motivo": (
-            "Obra de alta complexidade (R3/R4 - PAC) e valor a confirmar no"
-            " PDF/anexos."
+            "Obra de contenção/drenagem (PAC); informar valor acima de"
+            " R$ 1.000.000,00 para entrar como prioritário."
         ),
+        "checklist": novo_checklist_padrao(),
+        "parecer_ci": "",
     },
     {
         "contrato": "129/2026",
@@ -79,12 +134,16 @@ CONTRATOS_INICIAIS = [
         "vl_inicial": 0.0,
         "vl_aditivos": 0.0,
         "vl_executado": 0.0,
-        "status_ci": "Amostra Prioritária",
+        "gestor_contrato": "A confirmar",
+        "fiscal_contrato": "A confirmar",
+        "status_ci": "Aguardar > R$ 1 mi",
         "url_drive": "https://drive.google.com/open?id=15HUpoKiJaFkooG8Jw9JN4zyd4HRoNBhf",
         "alerta_motivo": (
-            "Obra de pavimentação/drenagem em múltiplas vias; conferir"
-            " planilha orçamentária e medições."
+            "Obra de pavimentação e drenagem; informar valor acima de"
+            " R$ 1.000.000,00 para entrar como prioritário."
         ),
+        "checklist": novo_checklist_padrao(),
+        "parecer_ci": "",
     },
     {
         "contrato": "128/2026",
@@ -99,12 +158,40 @@ CONTRATOS_INICIAIS = [
         "vl_inicial": 0.0,
         "vl_aditivos": 0.0,
         "vl_executado": 0.0,
-        "status_ci": "Alerta de Prazo",
+        "gestor_contrato": "A confirmar",
+        "fiscal_contrato": "A confirmar",
+        "status_ci": "Abaixo de R$ 1 mi",
         "url_drive": "https://drive.google.com/open?id=1POF5mec4gn_0bFbtUg0HRxdGaGzaYseX",
         "alerta_motivo": (
-            "Vigência curta (6 meses) próxima do encerramento; verificar"
-            " recebimento provisório/definitivo."
+            "Entra como prioritário apenas se o valor atualizado ultrapassar"
+            " R$ 1.000.000,00."
         ),
+        "checklist": novo_checklist_padrao(),
+        "parecer_ci": "",
+    },
+    {
+        "contrato": "107/2024",
+        "processo": "10.232/2024",
+        "fornecedor": "Softplan Planejamento e Sistemas S/A",
+        "secretaria": "Finanças e Gestão / Procuradoria",
+        "modalidade": "Inexigibilidade 015/2024",
+        "tipo": "TI / SAJ Procuradorias",
+        "vigencia_meses": 12,
+        "execucao_meses": 12,
+        "fim_vigencia": "2026-11-14",
+        "vl_inicial": 244449.54,
+        "vl_aditivos": 0.0,
+        "vl_executado": 244449.54,
+        "gestor_contrato": "A confirmar",
+        "fiscal_contrato": "A confirmar",
+        "status_ci": "Abaixo de R$ 1 mi",
+        "url_drive": "",
+        "alerta_motivo": (
+            "Valor atual de R$ 244.449,54 (abaixo do corte de"
+            " R$ 1.000.000,00 para prioridade)."
+        ),
+        "checklist": novo_checklist_padrao(),
+        "parecer_ci": "",
     },
     {
         "contrato": "001/2026",
@@ -119,72 +206,16 @@ CONTRATOS_INICIAIS = [
         "vl_inicial": 0.0,
         "vl_aditivos": 0.0,
         "vl_executado": 0.0,
-        "status_ci": "Conferir PDF",
+        "gestor_contrato": "A confirmar",
+        "fiscal_contrato": "A confirmar",
+        "status_ci": "Abaixo de R$ 1 mi",
         "url_drive": "https://drive.google.com/open?id=19R6cH-zWVbhV-0JQhqknTpzUf69KVVNJ",
         "alerta_motivo": (
-            "Abrir PDF no Drive para conferir objeto completo, valor global e"
-            " prazos."
+            "Entra como prioritário apenas se o valor atualizado ultrapassar"
+            " R$ 1.000.000,00."
         ),
-    },
-    {
-        "contrato": "105/2026",
-        "processo": "1.064/2026",
-        "fornecedor": "Phabrica de Produções Serviços de Propaganda e Publicidade Ltda",
-        "secretaria": "A confirmar",
-        "modalidade": "Dispensa Eletrônica 013/2026",
-        "tipo": "Publicação Jornal e DOU",
-        "vigencia_meses": 12,
-        "execucao_meses": 12,
-        "fim_vigencia": "2027-04-30",
-        "vl_inicial": 0.0,
-        "vl_aditivos": 0.0,
-        "vl_executado": 0.0,
-        "status_ci": "Dispensa Eletrônica",
-        "url_drive": "https://drive.google.com/open?id=1_URjLN7aSv3BkF2fcKtGet92dPPWViOf",
-        "alerta_motivo": (
-            "Dispensa eletrônica; verificar pesquisa de preços e publicação de"
-            " atos."
-        ),
-    },
-    {
-        "contrato": "112/2026",
-        "processo": "15.782/2025",
-        "fornecedor": "Algatech Biotecnologia Ltda",
-        "secretaria": "Meio Ambiente / Infraestrutura",
-        "modalidade": "Dispensa Eletrônica 012/2026",
-        "tipo": "Estudo Hidrológico",
-        "vigencia_meses": 6,
-        "execucao_meses": 6,
-        "fim_vigencia": "2027-01-30",
-        "vl_inicial": 0.0,
-        "vl_aditivos": 0.0,
-        "vl_executado": 0.0,
-        "status_ci": "Dispensa Eletrônica",
-        "url_drive": "https://drive.google.com/open?id=1vQvkAGGW3PVPSciZCDrLCy-gab7DIpll",
-        "alerta_motivo": (
-            "Dispensa eletrônica; conferir pesquisa de preços e entrega do"
-            " estudo técnico."
-        ),
-    },
-    {
-        "contrato": "119/2026",
-        "processo": "3307/2026",
-        "fornecedor": "Fortunate SM Produções Artísticas Ltda",
-        "secretaria": "Cultura e Turismo",
-        "modalidade": "Inexigibilidade 031/2026",
-        "tipo": "Evento / Contratação Artística",
-        "vigencia_meses": 3,
-        "execucao_meses": 1,
-        "fim_vigencia": "2026-12-20",
-        "vl_inicial": 0.0,
-        "vl_aditivos": 0.0,
-        "vl_executado": 0.0,
-        "status_ci": "Inexigibilidade",
-        "url_drive": "https://drive.google.com/open?id=1M3Egrj1hRi0GmAp87ZeTgJwC_sJq2X9l",
-        "alerta_motivo": (
-            "Contratação artística por inexigibilidade; conferir comprovação"
-            " de consagração/exclusividade e cachê."
-        ),
+        "checklist": novo_checklist_padrao(),
+        "parecer_ci": "",
     },
     {
         "contrato": "134-L/2026",
@@ -199,52 +230,16 @@ CONTRATOS_INICIAIS = [
         "vl_inicial": 0.0,
         "vl_aditivos": 0.0,
         "vl_executado": 0.0,
-        "status_ci": "Locação / Inexigibilidade",
+        "gestor_contrato": "A confirmar",
+        "fiscal_contrato": "A confirmar",
+        "status_ci": "Abaixo de R$ 1 mi",
         "url_drive": "https://drive.google.com/open?id=1CFSuHCgO57KtLMJwNYcax_DmODQ1uS7b",
         "alerta_motivo": (
-            "Locação de imóvel por inexigibilidade; verificar laudo de"
-            " avaliação, matrícula e finalidade."
+            "Entra como prioritário apenas se o valor atualizado ultrapassar"
+            " R$ 1.000.000,00."
         ),
-    },
-    {
-        "contrato": "148/2026",
-        "processo": "11.240/2025",
-        "fornecedor": "Bloquear Rastreamento Ltda",
-        "secretaria": "A confirmar",
-        "modalidade": "Dispensa de Licitação 056/2026",
-        "tipo": "Rastreadores",
-        "vigencia_meses": 12,
-        "execucao_meses": 12,
-        "fim_vigencia": "2027-06-30",
-        "vl_inicial": 0.0,
-        "vl_aditivos": 0.0,
-        "vl_executado": 0.0,
-        "status_ci": "Dispensa de Licitação",
-        "url_drive": "https://drive.google.com/open?id=1BIwTuDOHecigDz3Lql7MXC74yTxD6iKv",
-        "alerta_motivo": (
-            "Dispensa de licitação; conferir justificativa, pesquisa de preços"
-            " e instalação."
-        ),
-    },
-    {
-        "contrato": "122/2026",
-        "processo": "A confirmar",
-        "fornecedor": "Conam Consultoria em Administração Municipal Ltda",
-        "secretaria": "Administração / Fazenda",
-        "modalidade": "Inexigibilidade 019",
-        "tipo": "Consultoria em Administração Municipal",
-        "vigencia_meses": 12,
-        "execucao_meses": 12,
-        "fim_vigencia": "2027-06-30",
-        "vl_inicial": 0.0,
-        "vl_aditivos": 0.0,
-        "vl_executado": 0.0,
-        "status_ci": "Inexigibilidade",
-        "url_drive": "https://drive.google.com/open?id=1ot_ZCOMcfvHW0RFOu1t6sKiO4k-JEjIt",
-        "alerta_motivo": (
-            "Consultoria por inexigibilidade; verificar singularidade do"
-            " serviço e entregas mensais."
-        ),
+        "checklist": novo_checklist_padrao(),
+        "parecer_ci": "",
     },
 ]
 
@@ -262,30 +257,20 @@ def botao_abrir_contrato(url: str, texto: str = "Abrir Contrato"):
   )
 
 
-def calcular_score_risco(item: dict) -> int:
-  score = 20
-  mod = str(item.get("modalidade", "")).lower()
-  tipo = str(item.get("tipo", "")).lower()
-  vl_total = float(item.get("vl_inicial", 0.0)) + float(
+def eh_prioritario_acima_1m(item: dict) -> bool:
+  vl_atualizado = float(item.get("vl_inicial", 0.0)) + float(
       item.get("vl_aditivos", 0.0)
   )
-
-  if "dispensa" in mod or "inexigibilidade" in mod:
-    score += 30
-  if "obra" in tipo or "locação" in tipo or "ti" in tipo or "evento" in tipo:
-    score += 20
-  if vl_total >= 200000:
-    score += 20
-  elif vl_total == 0:
-    score += 10
-  if float(item.get("vl_aditivos", 0.0)) > 0:
-    score += 10
-  return min(score, 100)
+  return vl_atualizado > LIMITE_PRIORITARIO
 
 
 @ui.page("/")
 def pagina_contratos():
-  contratos = [dict(c) for c in CONTRATOS_INICIAIS]
+  contratos = []
+  for c in CONTRATOS_INICIAIS:
+    copia = dict(c)
+    copia["checklist"] = dict(c.get("checklist") or novo_checklist_padrao())
+    contratos.append(copia)
 
   with ui.row().classes("w-full justify-between items-center"):
     ui.label(
@@ -299,8 +284,8 @@ def pagina_contratos():
     ).classes("text-primary font-bold")
 
   ui.label(
-      "Clique em qualquer contrato para editar valores e informações direto no"
-      " modal — valores em R$ e alertas em vermelho."
+      f"Regra de prioridade: apenas contratos acima de {formatar_brl(LIMITE_PRIORITARIO)}. "
+      "Clique no card para editar valores e informações no modal."
   ).classes("text-caption text-grey-7 mb-2")
 
   with ui.tabs().classes("w-full") as abas:
@@ -311,8 +296,7 @@ def pagina_contratos():
   container_amostra = ui.column().classes("w-full")
 
   filtro_modalidade = ui.input(
-      label="Filtrar por modalidade ou palavra-chave (ex.: Inexigibilidade,"
-      " Obra, Dispensa)"
+      label="Filtrar por contrato, fornecedor, secretaria ou modalidade"
   ).classes("w-full md:w-1/2 mb-2")
 
   dialogo_edicao = ui.dialog()
@@ -332,6 +316,14 @@ def pagina_contratos():
           "w-full md:w-1/2"
       )
       ed_secretaria = ui.input(label="Secretaria / Órgão").classes(
+          "w-full md:w-1/2"
+      )
+
+    with ui.row().classes("w-full gap-3 mt-2"):
+      ed_gestor = ui.input(label="Gestor do Contrato").classes(
+          "w-full md:w-1/2"
+      )
+      ed_fiscal = ui.input(label="Fiscal do Contrato").classes(
           "w-full md:w-1/2"
       )
 
@@ -380,6 +372,8 @@ def pagina_contratos():
       ed_status.value = contrato_ref.get("status_ci", "")
       ed_fornecedor.value = contrato_ref.get("fornecedor", "")
       ed_secretaria.value = contrato_ref.get("secretaria", "")
+      ed_gestor.value = contrato_ref.get("gestor_contrato", "")
+      ed_fiscal.value = contrato_ref.get("fiscal_contrato", "")
       ed_modalidade.value = contrato_ref.get("modalidade", "")
       ed_tipo.value = contrato_ref.get("tipo", "")
       ed_vigencia.value = int(contrato_ref.get("vigencia_meses", 12) or 12)
@@ -409,6 +403,8 @@ def pagina_contratos():
       ref["status_ci"] = (ed_status.value or "").strip()
       ref["fornecedor"] = (ed_fornecedor.value or "").strip()
       ref["secretaria"] = (ed_secretaria.value or "").strip()
+      ref["gestor_contrato"] = (ed_gestor.value or "").strip()
+      ref["fiscal_contrato"] = (ed_fiscal.value or "").strip()
       ref["modalidade"] = (ed_modalidade.value or "").strip()
       ref["tipo"] = (ed_tipo.value or "").strip()
       ref["vigencia_meses"] = int(ed_vigencia.value or 0)
@@ -444,17 +440,18 @@ def pagina_contratos():
       texto_busca = (
           f"{c['contrato']} {c['processo']} {c['fornecedor']} "
           f"{c['secretaria']} {c['modalidade']} {c['tipo']} "
+          f"{c.get('gestor_contrato', '')} {c.get('fiscal_contrato', '')} "
           f"{c['alerta_motivo']}"
       ).lower()
       if not termo or termo in texto_busca:
         vl_atualizado = float(c["vl_inicial"]) + float(c["vl_aditivos"])
         saldo_restante = vl_atualizado - float(c["vl_executado"])
-        score_risco = calcular_score_risco(c)
+        prioritario = vl_atualizado > LIMITE_PRIORITARIO
         filtrados.append({
             "ref": c,
             "vl_atualizado": vl_atualizado,
             "saldo_restante": saldo_restante,
-            "score_risco": score_risco,
+            "prioritario": prioritario,
         })
 
     total_inicial = sum(float(x["ref"]["vl_inicial"]) for x in filtrados)
@@ -492,25 +489,21 @@ def pagina_contratos():
               "text-subtitle1 font-bold"
           )
 
-      alertas_criticos = [
-          x
-          for x in filtrados
-          if x["score_risco"] >= 60 or x["vl_atualizado"] == 0.0
-      ]
+      alertas_criticos = [x for x in filtrados if x["prioritario"]]
       if alertas_criticos:
         with ui.card().classes("w-full p-3 bg-red-1 mb-3"):
           ui.label(
-              f"Alertas de Controle Interno ({len(alertas_criticos)} itens"
-              " prioritários)"
+              f"Processos Prioritários (> {formatar_brl(LIMITE_PRIORITARIO)}):"
+              f" {len(alertas_criticos)} contrato(s)"
           ).classes("font-bold text-red-700 mb-1")
           for a in alertas_criticos:
             ref_a = a["ref"]
             with ui.row().classes("w-full justify-between items-center my-1"):
               ui.label(
                   f"• Contrato {ref_a['contrato']} ({ref_a['fornecedor']}) —"
-                  f" Risco {a['score_risco']}/100 | Valor:"
-                  f" {formatar_brl(a['vl_atualizado'])} —"
-                  f" {ref_a['alerta_motivo']}"
+                  f" Valor Atualizado: {formatar_brl(a['vl_atualizado'])} |"
+                  f" Gestor: {ref_a.get('gestor_contrato', 'A confirmar')} |"
+                  f" Fiscal: {ref_a.get('fiscal_contrato', 'A confirmar')}"
               ).classes("text-red-700 text-body2 cursor-pointer").on(
                   "click", lambda _, r=ref_a: abrir_editor(r)
               )
@@ -527,10 +520,10 @@ def pagina_contratos():
                 f" {item['fornecedor']}"
             ).classes("font-bold text-subtitle1")
             with ui.row().classes("items-center gap-2"):
-              ui.badge(
-                  f"Risco {entry['score_risco']}/100",
-                  color="red" if entry["score_risco"] >= 60 else "primary",
-              )
+              if entry["prioritario"]:
+                ui.badge("Prioritário (> R$ 1 mi)", color="red")
+              else:
+                ui.badge("Abaixo de R$ 1 mi", color="grey")
               ui.button(
                   "Editar",
                   on_click=lambda _, r=item: abrir_editor(r),
@@ -543,9 +536,9 @@ def pagina_contratos():
               f" {item['modalidade']} | Tipo: {item['tipo']}"
           ).classes("text-caption text-grey-8")
           ui.label(
-              f"Vigência: {item['vigencia_meses']}m (Execução:"
-              f" {item['execucao_meses']}m) | Término: {item['fim_vigencia']} |"
-              f" Status CI: {item['status_ci']}"
+              f"Gestor: {item.get('gestor_contrato', 'A confirmar')} | Fiscal:"
+              f" {item.get('fiscal_contrato', 'A confirmar')} | Término:"
+              f" {item['fim_vigencia']}"
           ).classes("text-caption text-grey-8")
           ui.label(
               f"Inicial: {formatar_brl(item['vl_inicial'])} | Aditivos:"
@@ -554,48 +547,103 @@ def pagina_contratos():
               f" {formatar_brl(item['vl_executado'])} | Saldo:"
               f" {formatar_brl(entry['saldo_restante'])}"
           ).classes("font-bold mt-1")
-          ui.label(f"Ponto de atenção: {item['alerta_motivo']}").classes(
-              "text-red-700 font-bold text-caption mt-1"
-          )
+          if entry["prioritario"]:
+            ui.label(f"Ponto de atenção: {item['alerta_motivo']}").classes(
+                "text-red-700 font-bold text-caption mt-1"
+            )
+          else:
+            ui.label(f"Observação: {item['alerta_motivo']}").classes(
+                "text-grey-7 text-caption mt-1"
+            )
 
     container_amostra.clear()
     with container_amostra:
       ordenada = sorted(
-          filtrados, key=lambda x: x["score_risco"], reverse=True
+          filtrados,
+          key=lambda x: (x["prioritario"], x["vl_atualizado"]),
+          reverse=True,
       )
       ui.label(
-          "Fila de Atuação Amostral (ordenada por pontuação de risco)"
+          "Atuação Amostral — Checklist de Verificação do Controle Interno"
       ).classes("text-subtitle1 font-bold mt-2")
       ui.label(
-          "Clique em um item para editar valores e informações — critério:"
-          " contratações diretas, obras, locações, TI/eventos, maior valor ou"
-          " valor zerado."
+          f"Apenas contratos acima de {formatar_brl(LIMITE_PRIORITARIO)} aparecem"
+          " como prioritários em vermelho. Preencha gestores, fiscais,"
+          " perguntas e parecer em cada card."
       ).classes("text-caption text-grey-7 mb-2")
 
       for idx, entry in enumerate(ordenada, start=1):
         item = entry["ref"]
-        with ui.card().classes(
-            "w-full p-3 mb-2 bg-grey-1 cursor-pointer hover:bg-grey-2"
-        ).on("click", lambda _, r=item: abrir_editor(r)):
+        chk_map = item.setdefault("checklist", novo_checklist_padrao())
+        marcados = sum(1 for k, _ in PERGUNTAS_CHECKLIST if chk_map.get(k))
+        total_perg = len(PERGUNTAS_CHECKLIST)
+
+        with ui.card().classes("w-full p-4 mb-3 bg-grey-1"):
           with ui.row().classes("w-full justify-between items-center"):
+            titulo_cls = (
+                "font-bold text-subtitle1 text-red-700"
+                if entry["prioritario"]
+                else "font-bold text-subtitle1"
+            )
             ui.label(
-                f"{idx}º da Amostra — Contrato {item['contrato']}"
-                f" ({item['fornecedor']}) | Score {entry['score_risco']}/100"
-            ).classes("font-bold text-red-700")
+                f"{idx}º — Contrato {item['contrato']} ({item['fornecedor']}) |"
+                f" Atualizado: {formatar_brl(entry['vl_atualizado'])} |"
+                f" Checklist: {marcados}/{total_perg}"
+            ).classes(titulo_cls)
             with ui.row().classes("items-center gap-2"):
+              if entry["prioritario"]:
+                ui.badge("Prioritário (> R$ 1 mi)", color="red")
               ui.button(
-                  "Editar",
+                  "Editar Valores",
                   on_click=lambda _, r=item: abrir_editor(r),
               ).props("flat dense").classes("text-primary font-bold")
               botao_abrir_contrato(item.get("url_drive", ""), "Abrir Contrato")
+
+          with ui.row().classes("w-full gap-3 mt-2"):
+            inp_gestor = ui.input(
+                label="Gestor do Contrato",
+                value=item.get("gestor_contrato", ""),
+            ).classes("w-full md:w-1/2")
+            inp_fiscal = ui.input(
+                label="Fiscal do Contrato",
+                value=item.get("fiscal_contrato", ""),
+            ).classes("w-full md:w-1/2")
+
+          def atualizar_responsaveis(_=None, ref=item, g=inp_gestor, f=inp_fiscal):
+            ref["gestor_contrato"] = (g.value or "").strip()
+            ref["fiscal_contrato"] = (f.value or "").strip()
+
+          inp_gestor.on("blur", atualizar_responsaveis)
+          inp_fiscal.on("blur", atualizar_responsaveis)
+
           ui.label(
-              "Checklist amostral: (1) Justificativa e pesquisa de preços;"
-              " (2) Dotação/empenho; (3) Fiscal designado e atesto de"
-              " medição/entrega; (4) Aditivos, prazos e retenções."
-          ).classes("text-body2 mt-1")
-          ui.label(f"Motivo: {item['alerta_motivo']}").classes(
-              "text-caption text-grey-8 mt-1"
-          )
+              "Checklist de Controle Interno (Interesse Público, Riscos,"
+              " Gestão/Fiscalização e Cláusulas)"
+          ).classes("font-bold text-caption text-primary mt-2")
+
+          for chave, pergunta in PERGUNTAS_CHECKLIST:
+            cb = ui.checkbox(pergunta, value=bool(chk_map.get(chave, False)))
+
+            def ao_marcar(e, ref=item, k=chave):
+              ref.setdefault("checklist", novo_checklist_padrao())[k] = bool(
+                  e.value
+              )
+              renderizar_tudo()
+
+            cb.on_value_change(ao_marcar)
+
+          inp_parecer = ui.textarea(
+              label=(
+                  "Apontamentos, pendências ou cumprimento das cláusulas"
+                  " contratuais"
+              ),
+              value=item.get("parecer_ci", ""),
+          ).classes("w-full mt-2").props("rows=2")
+
+          def ao_alterar_parecer(_=None, ref=item, campo=inp_parecer):
+            ref["parecer_ci"] = campo.value or ""
+
+          inp_parecer.on("blur", ao_alterar_parecer)
 
   filtro_modalidade.on("update:model-value", renderizar_tudo)
 
