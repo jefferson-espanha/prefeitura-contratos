@@ -2,8 +2,8 @@ import json
 import os
 import re
 from nicegui import ui
-import psycopg
-from psycopg.rows import dict_row
+import psycopg2
+from psycopg2.extras import RealDictCursor
 
 DATABASE_URL = os.environ.get(
     "DATABASE_URL",
@@ -255,7 +255,7 @@ CONTRATOS_INICIAIS = [
 
 
 def _conectar():
-  return psycopg.connect(DATABASE_URL, row_factory=dict_row)
+  return psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
 
 
 def inicializar_banco() -> None:
@@ -507,21 +507,31 @@ def pagina_contratos():
         "Controle Interno — Monitoramento e Amostragem de Contratos (Francisco"
         " Morato)"
     ).classes("text-h5 font-bold")
-    ui.link(
-        "Abrir Pasta Completa (CONTRATOS 2026)",
-        target=URL_PASTA_CONTRATOS,
-        new_tab=True,
-    ).classes("text-primary font-bold")
+    with ui.row().classes("items-center gap-3"):
+      def recarregar_do_banco():
+        nonlocal contratos, erro_banco
+        try:
+          contratos = carregar_contratos_do_banco()
+          erro_banco = None
+          ui.notify(
+              f"Recarregado do Neon ({len(contratos)} contratos).",
+              type="positive",
+          )
+        except Exception as exc:
+          erro_banco = str(exc)
+          ui.notify(f"Falha ao conectar no Neon: {exc}", type="negative")
+        renderizar_tudo()
 
-  if erro_banco:
-    ui.label(
-        f"Aviso de conexão com PostgreSQL (usando fallback local): {erro_banco}"
-    ).classes("text-caption text-red-700 font-bold mb-1")
-  else:
-    ui.label(
-        "Conectado ao PostgreSQL (Neon) — alterações de valores, gestores,"
-        " fiscais, checklist e parecer são salvas no banco."
-    ).classes("text-caption text-positive font-bold mb-1")
+      ui.button("Recarregar do Neon", on_click=recarregar_do_banco).props(
+          "outline dense"
+      )
+      ui.link(
+          "Abrir Pasta Completa (CONTRATOS 2026)",
+          target=URL_PASTA_CONTRATOS,
+          new_tab=True,
+      ).classes("text-primary font-bold")
+
+  status_conexao = ui.label().classes("text-caption font-bold mb-1")
 
   ui.label(
       f"Regra de prioridade: apenas contratos acima de {formatar_brl(LIMITE_PRIORITARIO)}. "
@@ -636,6 +646,7 @@ def pagina_contratos():
     ed_vl_exec.on("blur", lambda _=None: ao_sair_moeda_modal(ed_vl_exec))
 
     def salvar_edicao():
+      nonlocal erro_banco
       ref = alvo_edicao["ref"]
       if ref is None:
         return
@@ -666,14 +677,16 @@ def pagina_contratos():
 
       try:
         ref["id"] = salvar_contrato_no_banco(ref, contrato_anterior=contrato_ant)
+        erro_banco = None
         ui.notify(
-            f"Contrato {ref['contrato']} salvo no PostgreSQL.",
+            f"Contrato {ref['contrato']} salvo na tabela contratos_ci (Neon).",
             type="positive",
         )
       except Exception as exc:
+        erro_banco = str(exc)
         ui.notify(
-            f"Alterado localmente, mas erro ao salvar no banco: {exc}",
-            type="warning",
+            f"Erro ao salvar no Neon: {exc}",
+            type="negative",
         )
 
       dialogo_edicao.close()
@@ -685,13 +698,39 @@ def pagina_contratos():
           "bg-primary text-white"
       )
 
-  def persistir_silencioso(ref: dict):
+  def persistir_contrato(ref: dict, avisar: bool = False):
+    nonlocal erro_banco
     try:
       ref["id"] = salvar_contrato_no_banco(ref)
+      erro_banco = None
+      if avisar:
+        ui.notify(
+            f"Contrato {ref['contrato']} salvo no Neon.", type="positive"
+        )
     except Exception as exc:
-      ui.notify(f"Erro ao salvar no PostgreSQL: {exc}", type="warning")
+      erro_banco = str(exc)
+      ui.notify(f"Erro ao salvar no Neon: {exc}", type="negative")
+    atualizar_status_conexao()
+
+  def atualizar_status_conexao():
+    if erro_banco:
+      status_conexao.text = (
+          f"Sem conexão com PostgreSQL (Neon): {erro_banco}"
+      )
+      status_conexao.classes(
+          replace="text-caption font-bold mb-1 text-red-700"
+      )
+    else:
+      status_conexao.text = (
+          "Conectado ao PostgreSQL (Neon / psycopg2) — tabela contratos_ci"
+          " ativa."
+      )
+      status_conexao.classes(
+          replace="text-caption font-bold mb-1 text-positive"
+      )
 
   def renderizar_tudo(_=None):
+    atualizar_status_conexao()
     termo = (filtro_modalidade.value or "").strip().lower()
     filtrados = []
     for c in contratos:
@@ -826,8 +865,8 @@ def pagina_contratos():
       ).classes("text-subtitle1 font-bold mt-2")
       ui.label(
           f"Apenas contratos acima de {formatar_brl(LIMITE_PRIORITARIO)} aparecem"
-          " como prioritários em vermelho. Alterações são salvas no"
-          " PostgreSQL."
+          " como prioritários em vermelho. Clique em 'Salvar Checklist e"
+          " Parecer' ou saia dos campos para gravar no Neon."
       ).classes("text-caption text-grey-7 mb-2")
 
       for idx, entry in enumerate(ordenada, start=1):
@@ -870,7 +909,7 @@ def pagina_contratos():
           def atualizar_responsaveis(_=None, ref=item, g=inp_gestor, f=inp_fiscal):
             ref["gestor_contrato"] = (g.value or "").strip()
             ref["fiscal_contrato"] = (f.value or "").strip()
-            persistir_silencioso(ref)
+            persistir_contrato(ref, avisar=False)
 
           inp_gestor.on("blur", atualizar_responsaveis)
           inp_fiscal.on("blur", atualizar_responsaveis)
@@ -887,24 +926,42 @@ def pagina_contratos():
               ref.setdefault("checklist", novo_checklist_padrao())[k] = bool(
                   e.value
               )
-              persistir_silencioso(ref)
+              persistir_contrato(ref, avisar=False)
               renderizar_tudo()
 
             cb.on_value_change(ao_marcar)
 
-          inp_parecer = ui.textarea(
-              label=(
-                  "Apontamentos, pendências ou cumprimento das cláusulas"
-                  " contratuais"
-              ),
-              value=item.get("parecer_ci", ""),
-          ).classes("w-full mt-2").props("rows=2")
+          inp_parecer = (
+              ui.textarea(
+                  label=(
+                      "Apontamentos, pendências ou cumprimento das cláusulas"
+                      " contratuais"
+                  ),
+                  value=item.get("parecer_ci", ""),
+              )
+              .classes("w-full mt-2")
+              .props("rows=2")
+          )
 
           def ao_alterar_parecer(_=None, ref=item, campo=inp_parecer):
             ref["parecer_ci"] = campo.value or ""
-            persistir_silencioso(ref)
+            persistir_contrato(ref, avisar=False)
 
           inp_parecer.on("blur", ao_alterar_parecer)
+
+          def salvar_card_amostral(
+              _=None, ref=item, g=inp_gestor, f=inp_fiscal, p=inp_parecer
+          ):
+            ref["gestor_contrato"] = (g.value or "").strip()
+            ref["fiscal_contrato"] = (f.value or "").strip()
+            ref["parecer_ci"] = p.value or ""
+            persistir_contrato(ref, avisar=True)
+            renderizar_tudo()
+
+          with ui.row().classes("w-full justify-end mt-2"):
+            ui.button(
+                "Salvar Checklist e Parecer", on_click=salvar_card_amostral
+            ).classes("bg-primary text-white")
 
   filtro_modalidade.on("update:model-value", renderizar_tudo)
 
