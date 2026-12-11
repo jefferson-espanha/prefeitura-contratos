@@ -1,6 +1,16 @@
+import json
 import os
 import re
 from nicegui import ui
+import psycopg
+from psycopg.rows import dict_row
+
+DATABASE_URL = os.environ.get(
+    "DATABASE_URL",
+    (
+        "postgresql://neondb_owner:npg_r62gaZAlmQqs@ep-icy-waterfall-be5qlixb-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+    ),
+)
 
 LIMITE_PRIORITARIO = 1_000_000.00
 
@@ -244,6 +254,228 @@ CONTRATOS_INICIAIS = [
 ]
 
 
+def _conectar():
+  return psycopg.connect(DATABASE_URL, row_factory=dict_row)
+
+
+def inicializar_banco() -> None:
+  with _conectar() as conn:
+    with conn.cursor() as cur:
+      cur.execute("""
+          CREATE TABLE IF NOT EXISTS contratos_ci (
+              id SERIAL PRIMARY KEY,
+              contrato TEXT UNIQUE NOT NULL,
+              processo TEXT NOT NULL DEFAULT '',
+              fornecedor TEXT NOT NULL DEFAULT '',
+              secretaria TEXT NOT NULL DEFAULT '',
+              modalidade TEXT NOT NULL DEFAULT '',
+              tipo TEXT NOT NULL DEFAULT '',
+              vigencia_meses INTEGER NOT NULL DEFAULT 12,
+              execucao_meses INTEGER NOT NULL DEFAULT 12,
+              fim_vigencia TEXT NOT NULL DEFAULT '',
+              vl_inicial NUMERIC(15, 2) NOT NULL DEFAULT 0.00,
+              vl_aditivos NUMERIC(15, 2) NOT NULL DEFAULT 0.00,
+              vl_executado NUMERIC(15, 2) NOT NULL DEFAULT 0.00,
+              gestor_contrato TEXT NOT NULL DEFAULT 'A confirmar',
+              fiscal_contrato TEXT NOT NULL DEFAULT 'A confirmar',
+              status_ci TEXT NOT NULL DEFAULT '',
+              url_drive TEXT NOT NULL DEFAULT '',
+              alerta_motivo TEXT NOT NULL DEFAULT '',
+              checklist_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+              parecer_ci TEXT NOT NULL DEFAULT '',
+              atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          );
+          """)
+      cur.execute("SELECT COUNT(*) AS qtd FROM contratos_ci;")
+      row = cur.fetchone()
+      if row and int(row["qtd"]) == 0:
+        for idx, item in enumerate(CONTRATOS_INICIAIS):
+          chk = dict(item.get("checklist") or novo_checklist_padrao())
+          cur.execute(
+              """
+              INSERT INTO contratos_ci (
+                  id, contrato, processo, fornecedor, secretaria, modalidade,
+                  tipo, vigencia_meses, execucao_meses, fim_vigencia,
+                  vl_inicial, vl_aditivos, vl_executado, gestor_contrato,
+                  fiscal_contrato, status_ci, url_drive, alerta_motivo,
+                  checklist_json, parecer_ci
+              ) VALUES (
+                  %s, %s, %s, %s, %s, %s,
+                  %s, %s, %s, %s,
+                  %s, %s, %s, %s,
+                  %s, %s, %s, %s,
+                  %s::jsonb, %s
+              )
+              ON CONFLICT (contrato) DO NOTHING;
+              """,
+              (
+                  idx + 1,
+                  item["contrato"],
+                  item.get("processo", ""),
+                  item.get("fornecedor", ""),
+                  item.get("secretaria", ""),
+                  item.get("modalidade", ""),
+                  item.get("tipo", ""),
+                  int(item.get("vigencia_meses", 12) or 12),
+                  int(item.get("execucao_meses", 12) or 12),
+                  item.get("fim_vigencia", ""),
+                  float(item.get("vl_inicial", 0.0) or 0.0),
+                  float(item.get("vl_aditivos", 0.0) or 0.0),
+                  float(item.get("vl_executado", 0.0) or 0.0),
+                  item.get("gestor_contrato", "A confirmar"),
+                  item.get("fiscal_contrato", "A confirmar"),
+                  item.get("status_ci", ""),
+                  item.get("url_drive", ""),
+                  item.get("alerta_motivo", ""),
+                  json.dumps(chk),
+                  item.get("parecer_ci", ""),
+              ),
+          )
+        cur.execute(
+            "SELECT setval(pg_get_serial_sequence('contratos_ci', 'id'),"
+            " COALESCE((SELECT MAX(id) FROM contratos_ci), 1));"
+        )
+    conn.commit()
+
+
+def carregar_contratos_do_banco() -> list[dict]:
+  inicializar_banco()
+  with _conectar() as conn:
+    with conn.cursor() as cur:
+      cur.execute("SELECT * FROM contratos_ci ORDER BY id ASC;")
+      rows = cur.fetchall()
+
+  resultado = []
+  for r in rows:
+    raw_chk = r.get("checklist_json") or {}
+    if isinstance(raw_chk, str):
+      try:
+        raw_chk = json.loads(raw_chk)
+      except Exception:
+        raw_chk = {}
+    chk = novo_checklist_padrao()
+    if isinstance(raw_chk, dict):
+      for k in chk:
+        chk[k] = bool(raw_chk.get(k, False))
+
+    resultado.append({
+        "id": r["id"],
+        "contrato": r["contrato"],
+        "processo": r["processo"] or "",
+        "fornecedor": r["fornecedor"] or "",
+        "secretaria": r["secretaria"] or "",
+        "modalidade": r["modalidade"] or "",
+        "tipo": r["tipo"] or "",
+        "vigencia_meses": int(r["vigencia_meses"] or 0),
+        "execucao_meses": int(r["execucao_meses"] or 0),
+        "fim_vigencia": r["fim_vigencia"] or "",
+        "vl_inicial": float(r["vl_inicial"] or 0.0),
+        "vl_aditivos": float(r["vl_aditivos"] or 0.0),
+        "vl_executado": float(r["vl_executado"] or 0.0),
+        "gestor_contrato": r["gestor_contrato"] or "A confirmar",
+        "fiscal_contrato": r["fiscal_contrato"] or "A confirmar",
+        "status_ci": r["status_ci"] or "",
+        "url_drive": r["url_drive"] or "",
+        "alerta_motivo": r["alerta_motivo"] or "",
+        "checklist": chk,
+        "parecer_ci": r["parecer_ci"] or "",
+    })
+  return resultado
+
+
+def salvar_contrato_no_banco(item: dict, contrato_anterior: str | None = None) -> int:
+  chk = novo_checklist_padrao()
+  if isinstance(item.get("checklist"), dict):
+    for k in chk:
+      chk[k] = bool(item["checklist"].get(k, False))
+
+  params = (
+      item["contrato"],
+      item.get("processo", ""),
+      item.get("fornecedor", ""),
+      item.get("secretaria", ""),
+      item.get("modalidade", ""),
+      item.get("tipo", ""),
+      int(item.get("vigencia_meses", 0) or 0),
+      int(item.get("execucao_meses", 0) or 0),
+      item.get("fim_vigencia", ""),
+      float(item.get("vl_inicial", 0.0) or 0.0),
+      float(item.get("vl_aditivos", 0.0) or 0.0),
+      float(item.get("vl_executado", 0.0) or 0.0),
+      item.get("gestor_contrato", "A confirmar"),
+      item.get("fiscal_contrato", "A confirmar"),
+      item.get("status_ci", ""),
+      item.get("url_drive", ""),
+      item.get("alerta_motivo", ""),
+      json.dumps(chk),
+      item.get("parecer_ci", ""),
+  )
+
+  with _conectar() as conn:
+    with conn.cursor() as cur:
+      if contrato_anterior and contrato_anterior != item["contrato"]:
+        cur.execute(
+            """
+            UPDATE contratos_ci
+            SET contrato = %s, processo = %s, fornecedor = %s, secretaria = %s,
+                modalidade = %s, tipo = %s, vigencia_meses = %s,
+                execucao_meses = %s, fim_vigencia = %s, vl_inicial = %s,
+                vl_aditivos = %s, vl_executado = %s, gestor_contrato = %s,
+                fiscal_contrato = %s, status_ci = %s, url_drive = %s,
+                alerta_motivo = %s, checklist_json = %s::jsonb,
+                parecer_ci = %s, atualizado_em = NOW()
+            WHERE contrato = %s
+            RETURNING id;
+            """,
+            params + (contrato_anterior,),
+        )
+        updated = cur.fetchone()
+        if updated:
+          conn.commit()
+          return int(updated["id"])
+
+      cur.execute(
+          """
+          INSERT INTO contratos_ci (
+              contrato, processo, fornecedor, secretaria, modalidade, tipo,
+              vigencia_meses, execucao_meses, fim_vigencia, vl_inicial,
+              vl_aditivos, vl_executado, gestor_contrato, fiscal_contrato,
+              status_ci, url_drive, alerta_motivo, checklist_json, parecer_ci
+          ) VALUES (
+              %s, %s, %s, %s, %s, %s,
+              %s, %s, %s, %s,
+              %s, %s, %s, %s,
+              %s, %s, %s, %s::jsonb, %s
+          )
+          ON CONFLICT (contrato) DO UPDATE SET
+              processo = EXCLUDED.processo,
+              fornecedor = EXCLUDED.fornecedor,
+              secretaria = EXCLUDED.secretaria,
+              modalidade = EXCLUDED.modalidade,
+              tipo = EXCLUDED.tipo,
+              vigencia_meses = EXCLUDED.vigencia_meses,
+              execucao_meses = EXCLUDED.execucao_meses,
+              fim_vigencia = EXCLUDED.fim_vigencia,
+              vl_inicial = EXCLUDED.vl_inicial,
+              vl_aditivos = EXCLUDED.vl_aditivos,
+              vl_executado = EXCLUDED.vl_executado,
+              gestor_contrato = EXCLUDED.gestor_contrato,
+              fiscal_contrato = EXCLUDED.fiscal_contrato,
+              status_ci = EXCLUDED.status_ci,
+              url_drive = EXCLUDED.url_drive,
+              alerta_motivo = EXCLUDED.alerta_motivo,
+              checklist_json = EXCLUDED.checklist_json,
+              parecer_ci = EXCLUDED.parecer_ci,
+              atualizado_em = NOW()
+          RETURNING id;
+          """,
+          params,
+      )
+      saved = cur.fetchone()
+    conn.commit()
+  return int(saved["id"]) if saved else 0
+
+
 def botao_abrir_contrato(url: str, texto: str = "Abrir Contrato"):
   destino = (url or URL_PASTA_CONTRATOS).strip()
   return (
@@ -257,20 +489,18 @@ def botao_abrir_contrato(url: str, texto: str = "Abrir Contrato"):
   )
 
 
-def eh_prioritario_acima_1m(item: dict) -> bool:
-  vl_atualizado = float(item.get("vl_inicial", 0.0)) + float(
-      item.get("vl_aditivos", 0.0)
-  )
-  return vl_atualizado > LIMITE_PRIORITARIO
-
-
 @ui.page("/")
 def pagina_contratos():
-  contratos = []
-  for c in CONTRATOS_INICIAIS:
-    copia = dict(c)
-    copia["checklist"] = dict(c.get("checklist") or novo_checklist_padrao())
-    contratos.append(copia)
+  try:
+    contratos = carregar_contratos_do_banco()
+    erro_banco = None
+  except Exception as exc:
+    contratos = []
+    for c in CONTRATOS_INICIAIS:
+      copia = dict(c)
+      copia["checklist"] = dict(c.get("checklist") or novo_checklist_padrao())
+      contratos.append(copia)
+    erro_banco = str(exc)
 
   with ui.row().classes("w-full justify-between items-center"):
     ui.label(
@@ -282,6 +512,16 @@ def pagina_contratos():
         target=URL_PASTA_CONTRATOS,
         new_tab=True,
     ).classes("text-primary font-bold")
+
+  if erro_banco:
+    ui.label(
+        f"Aviso de conexão com PostgreSQL (usando fallback local): {erro_banco}"
+    ).classes("text-caption text-red-700 font-bold mb-1")
+  else:
+    ui.label(
+        "Conectado ao PostgreSQL (Neon) — alterações de valores, gestores,"
+        " fiscais, checklist e parecer são salvas no banco."
+    ).classes("text-caption text-positive font-bold mb-1")
 
   ui.label(
       f"Regra de prioridade: apenas contratos acima de {formatar_brl(LIMITE_PRIORITARIO)}. "
@@ -360,10 +600,11 @@ def pagina_contratos():
         label="Ponto de Atenção / Observação do Controle Interno"
     ).classes("w-full mt-2")
 
-    alvo_edicao = {"ref": None}
+    alvo_edicao = {"ref": None, "contrato_original": None}
 
     def abrir_editor(contrato_ref: dict):
       alvo_edicao["ref"] = contrato_ref
+      alvo_edicao["contrato_original"] = contrato_ref.get("contrato", "")
       lbl_titulo_modal.text = (
           f"Editar Contrato {contrato_ref.get('contrato', '')}"
       )
@@ -398,6 +639,7 @@ def pagina_contratos():
       ref = alvo_edicao["ref"]
       if ref is None:
         return
+      contrato_ant = alvo_edicao["contrato_original"]
       ref["contrato"] = (ed_contrato.value or ref.get("contrato", "")).strip()
       ref["processo"] = (ed_processo.value or "").strip()
       ref["status_ci"] = (ed_status.value or "").strip()
@@ -421,10 +663,20 @@ def pagina_contratos():
       )
       ref["url_drive"] = (ed_url.value or URL_PASTA_CONTRATOS).strip()
       ref["alerta_motivo"] = (ed_alerta.value or "").strip()
+
+      try:
+        ref["id"] = salvar_contrato_no_banco(ref, contrato_anterior=contrato_ant)
+        ui.notify(
+            f"Contrato {ref['contrato']} salvo no PostgreSQL.",
+            type="positive",
+        )
+      except Exception as exc:
+        ui.notify(
+            f"Alterado localmente, mas erro ao salvar no banco: {exc}",
+            type="warning",
+        )
+
       dialogo_edicao.close()
-      ui.notify(
-          f"Contrato {ref['contrato']} atualizado.", type="positive"
-      )
       renderizar_tudo()
 
     with ui.row().classes("w-full justify-end gap-2 mt-4"):
@@ -432,6 +684,12 @@ def pagina_contratos():
       ui.button("Salvar Alterações", on_click=salvar_edicao).classes(
           "bg-primary text-white"
       )
+
+  def persistir_silencioso(ref: dict):
+    try:
+      ref["id"] = salvar_contrato_no_banco(ref)
+    except Exception as exc:
+      ui.notify(f"Erro ao salvar no PostgreSQL: {exc}", type="warning")
 
   def renderizar_tudo(_=None):
     termo = (filtro_modalidade.value or "").strip().lower()
@@ -568,8 +826,8 @@ def pagina_contratos():
       ).classes("text-subtitle1 font-bold mt-2")
       ui.label(
           f"Apenas contratos acima de {formatar_brl(LIMITE_PRIORITARIO)} aparecem"
-          " como prioritários em vermelho. Preencha gestores, fiscais,"
-          " perguntas e parecer em cada card."
+          " como prioritários em vermelho. Alterações são salvas no"
+          " PostgreSQL."
       ).classes("text-caption text-grey-7 mb-2")
 
       for idx, entry in enumerate(ordenada, start=1):
@@ -612,6 +870,7 @@ def pagina_contratos():
           def atualizar_responsaveis(_=None, ref=item, g=inp_gestor, f=inp_fiscal):
             ref["gestor_contrato"] = (g.value or "").strip()
             ref["fiscal_contrato"] = (f.value or "").strip()
+            persistir_silencioso(ref)
 
           inp_gestor.on("blur", atualizar_responsaveis)
           inp_fiscal.on("blur", atualizar_responsaveis)
@@ -628,6 +887,7 @@ def pagina_contratos():
               ref.setdefault("checklist", novo_checklist_padrao())[k] = bool(
                   e.value
               )
+              persistir_silencioso(ref)
               renderizar_tudo()
 
             cb.on_value_change(ao_marcar)
@@ -642,6 +902,7 @@ def pagina_contratos():
 
           def ao_alterar_parecer(_=None, ref=item, campo=inp_parecer):
             ref["parecer_ci"] = campo.value or ""
+            persistir_silencioso(ref)
 
           inp_parecer.on("blur", ao_alterar_parecer)
 
